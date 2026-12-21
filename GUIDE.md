@@ -25,33 +25,7 @@ Four parts, each usable without the next.
 
 ### 1. The Lock
 
-One file that records every Dimension of the serving stack by content hash. A sketch, with the values `iac-lp` runs today:
-
-```yaml
-# intent.lock
-base_model:
-  repo: Qwen/Qwen2.5-1.5B-Instruct
-  revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
-adapter:
-  digest: sha256:...          # hash of the adapter files, not an MLflow version number
-  source: s3://.../banking-intent/v3
-system_prompt: sha256:...
-chat_template: sha256:...
-sampling:
-  temperature: 0
-  max_tokens: 16
-engine:
-  image: vllm/vllm-openai@sha256:...   # v0.34.0, pinned by digest
-  dtype: half
-  max_model_len: 4096
-  gpu_memory_utilization: 0.45
-  max_lora_rank: 16
-eval_set: sha256:...
-hardware:
-  gpu: Tesla T4
-```
-
-`hardware` is recorded but is not a Dimension: lockblame cannot change it between Probes.
+One file that records every Dimension of the serving stack by content hash.
 
 ### 2. The Noise band
 
@@ -95,24 +69,18 @@ Cleared: system_prompt, engine.image, engine.gpu_memory_utilization
 These came out of the review of this idea. Each one avoids a known trap.
 
 - **Compare correctness per message, not text.** Outputs here are one label of at most 16 tokens, so "right or wrong" is stable where the raw text is not. This is why the task from `iac-lp` suits the project. It would not hold for free-form generation, and the README must say so.
-- **Cheap Dimensions first.** Adapter, system prompt and sampling change through the API in seconds. The chat template can be cheap too: render it on the client and call `/v1/completions`. Engine image, dtype and flags need a pod restart. Order the search so restarts come last and happen as few times as possible.
-- **Cache every Probe by Lock hash.** Five Changes give at most 30 mixed Locks between the Good Lock and the Bad Lock. A search should never measure the same one twice.
+- **Cheap Dimensions first.** Order the search so the Changes that need a restart (`is_restart` in `lock.py`) come last and happen as few times as possible.
 - **"Within noise" is a real answer.** A tool that always names a Culprit is wrong some of the time. False blames are counted and published.
 - **Latency is measured one server at a time.** On a time-sliced T4 two vLLM pods share compute, so each one's latency reflects the other's load. Run the Good Lock, the Bad Lock, then the Good Lock again, never both at once.
-- **lockblame owns its own vLLM release.** Terraform owns the `vllm` Helm release in `iac-lp` (`envs/k8s/gpu.tf`). A tool that changes that release fights Terraform. Probes run against a separate release that lockblame installs and removes.
-- **Python.** About 70% of the eval code already exists in Python in `iac-lp`, and Python is the common language of MLOps tooling.
 
 ## What comes from iac-lp
 
-lockblame is a new repository. It uses the `iac-lp` cluster as its platform and takes this code as its start:
+lockblame is a new repository. It uses the `iac-lp` cluster as its platform and still needs these from it:
 
 | From `iac-lp` | Used for |
 |---|---|
-| `mlops/lifecycle.py`: `predict`, `score`, `p95` | The core of a Probe |
-| `mlops/common.py`: `messages`, `to_label`, `LABELS` | Building the prompt and reading the answer |
 | `mlops/eval.jsonl`, `mlops/tools/make_data.py` | The eval set, and how to draw a bigger one |
 | `train` with `fault=noisy-labels` | The first Seeded fault |
-| `envs/k8s/charts/vllm` | The base for the probe release |
 
 Three things in `iac-lp` have to change first, because a Lock is only as good as what its hashes point at:
 

@@ -1,0 +1,124 @@
+{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {
+    "name": "vllm-7c9d5b8f6d-k2x4q",
+    "namespace": "inference",
+    "labels": {
+      "app.kubernetes.io/instance": "vllm",
+      "app.kubernetes.io/name": "vllm",
+      "pod-template-hash": "7c9d5b8f6d"
+    },
+    "annotations": {
+      "checksum/adapter-sync": "5d41402abc4b2a76b9719d911017c592ae0f3e5b6c1a9b8d7e2f4c6a8b0d1e3f"
+    },
+    "ownerReferences": [
+      {"apiVersion": "apps/v1", "kind": "ReplicaSet", "name": "vllm-7c9d5b8f6d", "controller": true}
+    ]
+  },
+  "spec": {
+    "terminationGracePeriodSeconds": 30,
+    "enableServiceLinks": false,
+    "automountServiceAccountToken": false,
+    "nodeName": "ip-10-0-3-41.eu-west-1.compute.internal",
+    "nodeSelector": {"iac-lp/pool": "gpu"},
+    "tolerations": [
+      {"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"}
+    ],
+    "containers": [
+      {
+        "name": "vllm",
+        "image": "vllm/vllm-openai:v0.34.0",
+        "imagePullPolicy": "IfNotPresent",
+        "args": [
+          "Qwen/Qwen2.5-1.5B-Instruct",
+          "--revision=989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+          "--served-model-name=qwen2.5-1.5b",
+          "--dtype=half",
+          "--max-model-len=4096",
+          "--gpu-memory-utilization=0.45",
+          "--enable-lora",
+          "--max-lora-rank=16",
+          "--max-loras=2",
+          "--host=0.0.0.0",
+          "--port=8000"
+        ],
+        "env": [
+          {"name": "VLLM_ALLOW_RUNTIME_LORA_UPDATING", "value": "True"}
+        ],
+        "ports": [{"name": "http", "containerPort": 8000, "protocol": "TCP"}],
+        "resources": {
+          "requests": {"cpu": "1500m", "memory": "6Gi", "nvidia.com/gpu": "1"},
+          "limits": {"memory": "10Gi", "nvidia.com/gpu": "1"}
+        },
+        "volumeMounts": [
+          {"name": "hf-cache", "mountPath": "/root/.cache/huggingface"},
+          {"name": "shm", "mountPath": "/dev/shm"},
+          {"name": "adapters", "mountPath": "/adapters", "readOnly": true}
+        ]
+      },
+      {
+        "name": "adapter-sync",
+        "image": "ghcr.io/mlflow/mlflow:v3.18.1",
+        "imagePullPolicy": "IfNotPresent",
+        "command": ["python3", "-u", "/sync/adapter_sync.py"],
+        "env": [
+          {"name": "MLFLOW_TRACKING_URI", "value": "http://mlflow.mlops:5000"},
+          {"name": "REGISTERED_MODEL", "value": "banking-intent"},
+          {"name": "ADAPTERS", "value": "intent=production,intent-staging=staging"},
+          {"name": "SYNC_INTERVAL_SECONDS", "value": "15"},
+          {"name": "HOME", "value": "/tmp"},
+          {"name": "NVIDIA_VISIBLE_DEVICES", "value": "void"}
+        ],
+        "resources": {
+          "requests": {"cpu": "50m", "memory": "256Mi"},
+          "limits": {"memory": "512Mi"}
+        },
+        "volumeMounts": [
+          {"name": "adapters", "mountPath": "/adapters"},
+          {"name": "sync", "mountPath": "/sync", "readOnly": true}
+        ]
+      }
+    ],
+    "volumes": [
+      {"name": "hf-cache", "emptyDir": {}},
+      {"name": "shm", "emptyDir": {"medium": "Memory", "sizeLimit": "2Gi"}},
+      {"name": "adapters", "emptyDir": {"sizeLimit": "2Gi"}},
+      {"name": "sync", "configMap": {"name": "vllm-adapter-sync", "defaultMode": 420}}
+    ]
+  },
+  "status": {
+    "phase": "Running",
+    "hostIP": "10.0.3.41",
+    "podIP": "10.0.3.87",
+    "startTime": "2026-12-20T09:14:02Z",
+    "conditions": [
+      {"type": "Initialized", "status": "True"},
+      {"type": "Ready", "status": "True"},
+      {"type": "ContainersReady", "status": "True"},
+      {"type": "PodScheduled", "status": "True"}
+    ],
+    "containerStatuses": [
+      {
+        "name": "adapter-sync",
+        "image": "ghcr.io/mlflow/mlflow:v3.18.1",
+        "imageID": "ghcr.io/mlflow/mlflow@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "containerID": "containerd://6f1e0c3b9a7d",
+        "ready": true,
+        "restartCount": 0,
+        "started": true,
+        "state": {"running": {"startedAt": "2026-12-20T09:15:40Z"}}
+      },
+      {
+        "name": "vllm",
+        "image": "docker.io/vllm/vllm-openai:v0.34.0",
+        "imageID": "docker.io/vllm/vllm-openai@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "containerID": "containerd://9b2d4e6f8a0c",
+        "ready": true,
+        "restartCount": 0,
+        "started": true,
+        "state": {"running": {"startedAt": "2026-12-20T09:15:38Z"}}
+      }
+    ]
+  }
+}
