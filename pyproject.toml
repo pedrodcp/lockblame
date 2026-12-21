@@ -1,0 +1,27 @@
+[project]
+name = "lockblame"
+version = "0.1.0"
+description = "Finds which change to an LLM serving stack broke a release"
+requires-python = ">=3.9"
+dependencies = [
+  "pyyaml>=6",
+  "requests>=2.31",
+  "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+lockblame = "lockblame.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
