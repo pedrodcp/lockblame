@@ -100,7 +100,7 @@ These came out of the review of this idea. Each one avoids a known trap.
 - **"Within noise" is a real answer.** A tool that always names a Culprit is wrong some of the time. False blames are counted and published.
 - **Latency is measured one server at a time.** On a time-sliced T4 two vLLM pods share compute, so each one's latency reflects the other's load. Run the Good Lock, the Bad Lock, then the Good Lock again, never both at once.
 - **lockblame owns its own vLLM release.** Terraform owns the `vllm` Helm release in `iac-lp` (`envs/k8s/gpu.tf`). A tool that changes that release fights Terraform. Probes run against a separate release that lockblame installs and removes.
-- **Python.** About 70% of the eval code already exists in Python in `iac-lp`, and Python is what MLOps postings screen on.
+- **Python.** About 70% of the eval code already exists in Python in `iac-lp`, and Python is the common language of MLOps tooling.
 
 ## What comes from iac-lp
 
@@ -163,7 +163,7 @@ Some of these may turn out to cause no Regression. That is a result too: the Sco
 
 ### The Interaction case
 
-This is the headline of the demo and the least certain part of the project. The review put the chance of it working without staging at about 65%.
+This is the headline of the demo and the least certain part of the project. An early estimate put the chance of finding a real one, without staging it, at about 65%.
 
 The honest way to get one: take two Seeded faults at reduced strength, so each alone stays within the Noise band and both together cross it. Two candidates to try first:
 
@@ -205,7 +205,7 @@ Checked on 2026-12-20. Say this in the README before a reader finds it.
 | [inference-doctor](https://pypi.org/project/inference-doctor/) | A pass, fail or inconclusive verdict from repeated benchmark results | Does not start servers, run the benchmark or find a cause |
 | [model-lockfile](https://github.com/itzzdev09/model-lockfile) | Pins Hugging Face revisions | Not the whole serving stack |
 
-What was not found anywhere: a search across the Dimensions of a self-hosted serving stack that finds Interactions and can answer "within noise". perfhound was created on 2026-12-19, so other people are working near this. Avoid the phrase "multi-axis bisect", which is sornaris's own description.
+What was not found anywhere: a search across the Dimensions of a self-hosted serving stack that finds Interactions and can answer "within noise". perfhound was created on 2026-12-19, so other people are working near this.
 
 ## Not verified yet
 
@@ -219,12 +219,12 @@ Check these in the first two weeks. Each one can change the plan.
 
 ## What this project does not show
 
-It is one project. Cover these elsewhere on the CV or say plainly that they are out of scope:
+It is one project, and these topics are out of scope:
 
 - GitOps and progressive delivery (Argo CD, canary rollout). Left out on purpose: on one time-sliced GPU a canary's latency cannot be told apart from the stable version's load.
 - Pipeline orchestrators (Kubeflow, Airflow, Metaflow) and managed platforms (Databricks, SageMaker, Azure ML).
 - Scale: more than one GPU, autoscaling, real traffic.
-- Inference internals (batching, KV cache, CUDA). Roles at model labs screen on these whatever the project is.
+- Inference internals (batching, KV cache, CUDA).
 
 ## Cost
 
