@@ -1,0 +1,29 @@
+# release.py replaces the model and engine values with the ones in the lock
+image:
+  repository: vllm/vllm-openai
+  tag: v0.34.0
+  pullPolicy: IfNotPresent
+
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+
+dtype: half
+maxModelLen: 4096
+gpuMemoryUtilization: 0.45
+
+lora:
+  maxRank: 16
+  maxLoras: 2
+
+hfCache:
+  hostPath: /var/lib/iac-lp/hf-cache-probe
+
+resources:
+  requests:
+    cpu: 1500m
+    memory: 6Gi
+    nvidia.com/gpu: 1
+  limits:
+    memory: 10Gi
+    nvidia.com/gpu: 1
