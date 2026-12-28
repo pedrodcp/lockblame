@@ -1,3 +1,4 @@
-# Fault: long labels are cut short and read as invalid. Expected: a drop on those labels.
+# Fault: labels of more than 4 tokens are cut short and read as invalid. Expected: a drop on
+# lost_or_stolen_card, cash_withdrawal_charge and transfer_not_received_by_recipient.
 sampling:
   max_tokens: 4

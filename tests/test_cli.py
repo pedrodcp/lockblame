@@ -225,6 +225,54 @@ def test_find_saves_the_search(lab, capsys):
     assert run["changes"] == ["sampling.max_tokens", "sampling.temperature"]
 
 
+def test_find_records_the_seeded_fault(lab, capsys):
+    apply_faults(capsys, "bad.lock", "temperature-07", *ENGINE_CHANGES)
+    find = ["find", "prod.lock", "bad.lock", "--band", "2", "--by-cost"]
+    assert cli.main(["--cache", "cache-1"] + find + ["--runs-dir", "plain"]) == 0
+    assert cli.main(["--cache", "cache-2"] + find + ["--fault", fault("temperature-07")]) == 0
+    plain, run = saved_run("plain"), saved_run("runs")
+    assert plain["fault"] is None and plain["fault_alone"] is None
+    assert run["fault"] == "temperature-07" and run["fault_changes"] == ["sampling.temperature"]
+    assert run["fault_alone"] == {"accuracy_good": 1.0, "accuracy": 0.75, "b": 10, "c": 0,
+                                  "verdict": "fail"}
+    assert run["result"] == plain["result"]  # --fault gives the search no hint
+
+
+def test_measuring_the_fault_alone_is_not_a_cost_of_the_search(lab, capsys):
+    # nothing breaks, so the search never probes the engine fault alone: that needs a restart
+    apply_faults(capsys, "bad.lock", "engine-memory-030", "harmless-lora-rank-32")
+    cli.main(["find", "prod.lock", "bad.lock", "--band", "2", "--fault", fault("engine-memory-030")])
+    run = saved_run("runs")
+    assert run["restarts"] == 1 and len(run["result"]["probes"]) == 2
+    assert lab.fake.calls == 3
+    assert run["fault_alone"]["verdict"] == "pass"
+
+
+def test_find_refuses_a_fault_that_is_not_in_the_bad_lock(lab, capsys):
+    apply_faults(capsys, "bad.lock", "temperature-03")
+    with pytest.raises(SystemExit, match="sampling.temperature differs"):
+        cli.main(["find", "prod.lock", "bad.lock", "--band", "2", "--fault", fault("temperature-07")])
+    with pytest.raises(SystemExit, match="good lock already has"):
+        cli.main(["find", "bad.lock", "bad.lock", "--band", "2", "--fault", fault("temperature-03")])
+    assert lab.opened == 0
+
+
+def test_scoreboard_reads_the_saved_searches(lab, capsys):
+    apply_faults(capsys, "bad.lock", "temperature-07", "harmless-max-tokens-32")
+    cli.main(["find", "prod.lock", "bad.lock", "--band", "2", "--fault", fault("temperature-07")])
+    cli.main(["find", "prod.lock", "prod.lock", "--band", "2"])
+    capsys.readouterr()
+    assert cli.main(["scoreboard"]) == 0
+    out = capsys.readouterr().out
+    assert "| temperature-07 | 25.0 points (10 worse, 0 better) | yes |" in out
+    assert "False blames: 0 in 1 no-change runs" in out
+
+
+def test_scoreboard_needs_searches(lab):
+    with pytest.raises(SystemExit, match="No searches in runs"):
+        cli.main(["scoreboard"])
+
+
 def test_find_shows_an_interaction(lab, capsys):
     apply_faults(capsys, "bad.lock", "temperature-07", "prompt-short", "harmless-max-tokens-32")
     lab.breaks = lambda lock: 10 if (lock["sampling"]["temperature"] > 0

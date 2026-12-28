@@ -4,6 +4,7 @@
     lockblame noise prod.lock --runs 5
     lockblame compare prod.lock bad.lock
     lockblame find prod.lock bad.lock --by-cost
+    lockblame scoreboard runs
 
 Commands that probe install lockblame's own vLLM server and remove it at the end,
 also after an error or Ctrl-C. --keep leaves it running for the next command.
@@ -31,6 +32,7 @@ from lockblame.lock import Store, changes, flatten, is_dimension, lock_hash, mix
 from lockblame.probe import CachedProber, VllmProber
 from lockblame.release import ProbeRelease, values_for
 from lockblame.restart import RestartingProber
+from lockblame.scoreboard import load_runs, render
 from lockblame.search import find
 from lockblame.snapshot import snapshot
 from lockblame.stats import discordant, latency_verdict, mcnemar_p, most_flips, noise_band, verdict
@@ -304,10 +306,35 @@ def save_run(folder, started, run) -> str:
     return path
 
 
+def load_seeded(paths, bad, store) -> list[str]:
+    """The changes that the fault files make. The bad lock must have all of them."""
+    lock = bad
+    names = set()
+    for path in paths:
+        patch = load_fault(path, store)
+        names.update(filter(is_dimension, flatten(patch)))
+        lock = overlay(lock, patch)
+    if changes(lock, bad):
+        sys.exit(f"The bad lock does not have the seeded fault: {', '.join(changes(lock, bad))} differs.")
+    return sorted(names)
+
+
+def measure_alone(good, bad, seeded, prober, band, alpha) -> dict:
+    """The good lock with only the seeded fault. Often the search has already probed it."""
+    before = prober.run(good, 0)
+    alone = prober.run(mix(good, bad, seeded), 0)
+    b, c = discordant(before.outcomes, alone.outcomes)
+    return {"accuracy_good": before.accuracy(), "accuracy": alone.accuracy(), "b": b, "c": c,
+            "verdict": verdict(before.outcomes, alone.outcomes, band, alpha)}
+
+
 def cmd_find(args, store):
     good, bad = load_pair(args, store)
     band = read_band(args, good)
     names = changes(good, bad)
+    seeded = load_seeded(args.fault, bad, store)
+    if not set(seeded) <= set(names):
+        sys.exit("The good lock already has the seeded fault.")
     size = sum(1 for line in store.get_text(good["eval_set"]).splitlines() if line.strip())
 
     print(f"{len(names)} changes between {args.good} and {args.bad}")
@@ -328,8 +355,9 @@ def cmd_find(args, store):
         if bad_first:
             prober.run(bad_end, 0)
         result = find(good, bad, prober, band, args.alpha, by_cost=args.by_cost)
-        restarts = release.restarts
-    seconds = time.monotonic() - clock
+        # stop counting here: measuring the fault alone is not part of the search
+        restarts, seconds = release.restarts, time.monotonic() - clock
+        alone = measure_alone(good, bad, seeded, prober, band, args.alpha) if seeded else None
 
     print_result(result, names)
     print(f"{len(result.probes)} probes, {restarts} restart{'' if restarts == 1 else 's'}, {seconds / 60:.0f} min")
@@ -339,6 +367,9 @@ def cmd_find(args, store):
         "seconds": round(seconds, 1),
         "good": {"file": args.good, "hash": lock_hash(good)},
         "bad": {"file": args.bad, "hash": lock_hash(bad)},
+        "fault": " + ".join(os.path.splitext(os.path.basename(p))[0] for p in args.fault) or None,
+        "fault_changes": seeded,
+        "fault_alone": alone,
         "changes": names,
         "band": band, "alpha": args.alpha, "by_cost": args.by_cost,
         "eval_size": size,
@@ -360,6 +391,14 @@ def cmd_apply_fault(args, store):
             changed_by[name] = path
         lock = overlay(lock, patch)
     sys.stdout.write(lockfile.dumps(lock))
+    return 0
+
+
+def cmd_scoreboard(args, store):
+    runs = load_runs(args.folder)
+    if not runs:
+        sys.exit(f"No searches in {args.folder}. `lockblame find` saves them there.")
+    print(render(runs))
     return 0
 
 
@@ -404,6 +443,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("find", parents=[pair], help="find the changes that cause the regression")
     p.add_argument("--by-cost", action="store_true", help="try the changes that need no restart first")
+    p.add_argument("--fault", action="append", default=[], metavar="FILE",
+                   help="a fault file that is in the bad lock, for the scoreboard. "
+                        "The search does not use it. Can be given more than once")
     p.add_argument("--runs-dir", default="runs", help="where the search is saved")
     p.set_defaults(func=cmd_find)
 
@@ -411,6 +453,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("lock")
     p.add_argument("faults", nargs="+")
     p.set_defaults(func=cmd_apply_fault)
+
+    p = sub.add_parser("scoreboard", help="print a Markdown table of the saved searches")
+    p.add_argument("folder", nargs="?", default="runs")
+    p.set_defaults(func=cmd_scoreboard)
     return ap
 
 
