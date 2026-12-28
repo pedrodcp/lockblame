@@ -6,7 +6,7 @@ from math import comb
 
 
 def discordant(good: list[bool], bad: list[bool]) -> tuple[int, int]:
-    """How many messages got worse (b) and how many got better (c)."""
+    # b got worse, c got better
     if len(good) != len(bad):
         raise ValueError(f"probes have different lengths: {len(good)} and {len(bad)}")
     b = sum(1 for g, x in zip(good, bad) if g and not x)
@@ -15,7 +15,7 @@ def discordant(good: list[bool], bad: list[bool]) -> tuple[int, int]:
 
 
 def mcnemar_p(b: int, c: int) -> float:
-    """The chance of b or more "worse" in b + c fair coin tosses."""
+    # one-sided: the chance of b or more in b + c coin tosses
     n = b + c
     if n == 0:
         return 1.0
@@ -23,7 +23,6 @@ def mcnemar_p(b: int, c: int) -> float:
 
 
 def noise_band(runs: list[list[bool]]) -> int:
-    """The largest net change between any two runs of the same lock."""
     band = 0
     for one, two in combinations(runs, 2):
         b, c = discordant(one, two)
@@ -32,7 +31,6 @@ def noise_band(runs: list[list[bool]]) -> int:
 
 
 def most_flips(runs: list[list[bool]]) -> int:
-    """The most messages that differ between any two runs, in both directions."""
     return max((sum(discordant(one, two)) for one, two in combinations(runs, 2)), default=0)
 
 
@@ -46,7 +44,7 @@ def verdict(good: list[bool], bad: list[bool], band: int, alpha: float = 0.05) -
 
 
 def latency_verdict(before: float, bad: float, after: float, margin: float = 0.10) -> str:
-    """Compare p95. before and after are the good lock, measured on both sides of the bad one."""
+    # before and after are the p95 of the good lock, measured around the bad one
     slow, drift = max(before, after), abs(before - after)
     if bad <= slow:
         return "pass"
@@ -56,7 +54,7 @@ def latency_verdict(before: float, bad: float, after: float, margin: float = 0.1
 
 
 def upper_bound(k: int, n: int, confidence: float = 0.95) -> float:
-    """Seen k times in n runs: the highest true rate that still fits."""
+    # the highest true rate that still fits k in n
     if n == 0 or k >= n:
         return 1.0
     low, high = 0.0, 1.0

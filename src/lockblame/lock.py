@@ -12,7 +12,7 @@ import yaml
 # saved in the lock, but not compared
 NOT_DIMENSIONS = ("hardware.", "adapter.source")
 
-# these can change between training runs even if the weights are the same
+# differ between training runs even if the weights are the same
 NOT_HASHED = ("train_info.json", "README.md")
 
 RESTART_PREFIXES = ("engine.", "base_model.")
@@ -100,7 +100,6 @@ def _delete(lock: dict, path: str) -> None:
 
 
 def mix(good: dict, bad: dict, chosen) -> dict:
-    """The good lock, with the chosen changes taken from the bad lock."""
     result = copy.deepcopy(good)
     b = flatten(bad)
     paths = list(chosen)
