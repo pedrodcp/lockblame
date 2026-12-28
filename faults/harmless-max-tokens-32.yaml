@@ -1,0 +1,3 @@
+# Harmless: max_tokens 32 instead of 16. A label needs far fewer.
+sampling:
+  max_tokens: 32

@@ -1,0 +1,3 @@
+# Fault (restart): 30% of GPU memory instead of 45%. Expected: nothing, or only slower.
+engine:
+  gpu_memory_utilization: 0.30

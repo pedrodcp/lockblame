@@ -1,0 +1,5 @@
+# Fault: an adapter trained on 50% wrong labels (train.py --label-noise 0.5). Expected: a large drop.
+# Fill in the digest after training: lockblame add-adapter <folder> prints it.
+adapter:
+  digest: sha256:FILL-IN-AFTER-TRAINING
+  source: mlflow:banking-intent/vN

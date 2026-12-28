@@ -1,0 +1,3 @@
+# Fault: long labels are cut short and read as invalid. Expected: a drop on those labels.
+sampling:
+  max_tokens: 4
