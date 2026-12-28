@@ -1,3 +1,3 @@
-# Fault: long labels are cut short and read as invalid. Expected: a drop on those labels.
+# Fault: labels of more than 4 tokens are cut short and read as invalid. Expected: a drop on 3 labels.
 sampling:
   max_tokens: 4

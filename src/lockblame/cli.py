@@ -1,13 +1,4 @@
-"""The lockblame command.
-
-    lockblame snapshot --eval eval.jsonl > prod.lock
-    lockblame noise prod.lock --runs 5
-    lockblame compare prod.lock bad.lock
-    lockblame find prod.lock bad.lock --by-cost
-
-Commands that probe install lockblame's own vLLM server and remove it at the end,
-also after an error or Ctrl-C. --keep leaves it running for the next command.
-"""
+"""The lockblame command."""
 from __future__ import annotations
 
 import argparse
@@ -31,18 +22,17 @@ from lockblame.lock import Store, changes, flatten, is_dimension, lock_hash, mix
 from lockblame.probe import CachedProber, VllmProber
 from lockblame.release import ProbeRelease, values_for
 from lockblame.restart import RestartingProber
+from lockblame.scoreboard import load_runs, render
 from lockblame.search import find
 from lockblame.snapshot import snapshot
 from lockblame.stats import discordant, latency_verdict, mcnemar_p, most_flips, noise_band, verdict
 from lockblame.task import to_label
 
-# not 8000, which is easy to mix up with a port-forward to production
 LOCAL_PORT = 8001
 
-# compare and find use repeats 0 to 2. noise starts here, so they never share a cached run
+# away from the repeats of compare and find, so they never share a cached run
 NOISE_REPEATS = 100
 
-# a fault file can hold the text itself, a lock only holds its digest
 TEXT_KEYS = {"system_prompt_text": "system_prompt", "chat_template_text": "chat_template"}
 
 
@@ -55,7 +45,6 @@ def port_in_use(port: int) -> bool:
 
 
 class PortForward:
-    """kubectl port-forward to the probe server, as a child process."""
 
     def __init__(self, namespace, service, local_port=LOCAL_PORT,
                  popen=subprocess.Popen, get=requests.get, timeout=60):
@@ -66,7 +55,6 @@ class PortForward:
         self.proc = None
 
     def start(self):
-        # otherwise /health could be answered by some other server on this port
         if port_in_use(self.local_port):
             raise RuntimeError(f"port {self.local_port} is in use. Stop the other port-forward first.")
         self.proc = self.popen(self.cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -86,7 +74,7 @@ class PortForward:
                 if self.get(self.url + "/health", timeout=2).ok:
                     return
             except requests.RequestException:
-                pass  # not listening yet
+                pass
             time.sleep(1)
         raise RuntimeError(f"no answer from {self.url}/health in {self.timeout} s")
 
@@ -114,7 +102,6 @@ class PortForward:
 
 @contextlib.contextmanager
 def open_prober(first_lock, store, cache_dir, keep=False):
-    """The real prober and its release. The server starts with first_lock's engine."""
     with ProbeRelease(first_lock, keep=keep) as release, \
             PortForward(release.namespace, release.name) as forward:
         prober = RestartingProber(VllmProber(forward.url, store), release, on_restart=forward.restart)
@@ -122,7 +109,6 @@ def open_prober(first_lock, store, cache_dir, keep=False):
 
 
 def load_lock(path, store) -> dict:
-    """Load a lock and check that the store has its content, before a GPU server starts."""
     lock = lockfile.load(path)
     try:
         for key in ("system_prompt", "chat_template", "eval_set"):
@@ -159,7 +145,6 @@ def read_band(args, good) -> int:
 
 
 def load_fault(path, store) -> dict:
-    """A fault file as a patch for a lock."""
     with open(path) as f:
         patch = yaml.safe_load(f) or {}
     for text_key, key in TEXT_KEYS.items():
@@ -229,7 +214,7 @@ def cmd_compare(args, store):
     after = None
     with open_prober(good, store, args.cache, args.keep) as (prober, _):
         if args.latency:
-            prober = prober.inner  # no cache: times only compare inside one session
+            prober = prober.inner  # no cache
         before = prober.run(good, 0)
         changed = prober.run(bad, bad_repeat)
         if args.latency:
@@ -249,12 +234,10 @@ def cmd_compare(args, store):
         verdicts.append(latency_verdict(before.p95(), changed.p95(), after.p95()))
         print(f"Latency: {verdicts[1]}")
     print(f"Verdict: {verdicts[0]}")
-    # a fail makes a workflow step red
     return 1 if "fail" in verdicts else 0
 
 
 def short(value) -> str:
-    """sha256:1f3a41c0... -> sha256:1f3a..."""
     if value is None:
         return "(none)"
     head, sep, digest = str(value).partition("sha256:")
@@ -299,15 +282,38 @@ def print_result(result, names):
 def save_run(folder, started, run) -> str:
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, started.strftime("%Y-%m-%dT%H-%M-%S.%f") + ".json")
-    with open(path, "x") as f:  # x: never overwrite another run
+    with open(path, "x") as f:
         json.dump(run, f, indent=2)
     return path
+
+
+def load_seeded(paths, bad, store) -> list[str]:
+    lock = bad
+    names = set()
+    for path in paths:
+        patch = load_fault(path, store)
+        names.update(filter(is_dimension, flatten(patch)))
+        lock = overlay(lock, patch)
+    if changes(lock, bad):
+        sys.exit(f"The bad lock does not have the seeded fault: {', '.join(changes(lock, bad))} differs.")
+    return sorted(names)
+
+
+def measure_alone(good, bad, seeded, prober, band, alpha) -> dict:
+    before = prober.run(good, 0)
+    alone = prober.run(mix(good, bad, seeded), 0)
+    b, c = discordant(before.outcomes, alone.outcomes)
+    return {"accuracy_good": before.accuracy(), "accuracy": alone.accuracy(), "b": b, "c": c,
+            "verdict": verdict(before.outcomes, alone.outcomes, band, alpha)}
 
 
 def cmd_find(args, store):
     good, bad = load_pair(args, store)
     band = read_band(args, good)
     names = changes(good, bad)
+    seeded = load_seeded(args.fault, bad, store)
+    if not set(seeded) <= set(names):
+        sys.exit("The good lock already has the seeded fault.")
     size = sum(1 for line in store.get_text(good["eval_set"]).splitlines() if line.strip())
 
     print(f"{len(names)} changes between {args.good} and {args.bad}")
@@ -317,8 +323,7 @@ def cmd_find(args, store):
         print(f"  {name:<{width}}  {short(old.get(name))} -> {short(new.get(name))}")
     print(f"Noise band: {band} of {size} messages, net, between identical runs\n", flush=True)
 
-    # Start on the bad engine and probe the bad lock first. The search then finds that
-    # answer in the cache, so it needs one restart (to the good engine) and not two.
+    # probing the bad lock first saves a restart
     bad_end = mix(good, bad, names)
     bad_first = values_for(good) != values_for(bad_end)
 
@@ -328,8 +333,9 @@ def cmd_find(args, store):
         if bad_first:
             prober.run(bad_end, 0)
         result = find(good, bad, prober, band, args.alpha, by_cost=args.by_cost)
-        restarts = release.restarts
-    seconds = time.monotonic() - clock
+        # measuring the fault alone is not a cost of the search
+        restarts, seconds = release.restarts, time.monotonic() - clock
+        alone = measure_alone(good, bad, seeded, prober, band, args.alpha) if seeded else None
 
     print_result(result, names)
     print(f"{len(result.probes)} probes, {restarts} restart{'' if restarts == 1 else 's'}, {seconds / 60:.0f} min")
@@ -339,6 +345,9 @@ def cmd_find(args, store):
         "seconds": round(seconds, 1),
         "good": {"file": args.good, "hash": lock_hash(good)},
         "bad": {"file": args.bad, "hash": lock_hash(bad)},
+        "fault": " + ".join(os.path.splitext(os.path.basename(p))[0] for p in args.fault) or None,
+        "fault_changes": seeded,
+        "fault_alone": alone,
         "changes": names,
         "band": band, "alpha": args.alpha, "by_cost": args.by_cost,
         "eval_size": size,
@@ -360,6 +369,14 @@ def cmd_apply_fault(args, store):
             changed_by[name] = path
         lock = overlay(lock, patch)
     sys.stdout.write(lockfile.dumps(lock))
+    return 0
+
+
+def cmd_scoreboard(args, store):
+    runs = load_runs(args.folder)
+    if not runs:
+        sys.exit(f"No searches in {args.folder}. `lockblame find` saves them there.")
+    print(render(runs))
     return 0
 
 
@@ -404,6 +421,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("find", parents=[pair], help="find the changes that cause the regression")
     p.add_argument("--by-cost", action="store_true", help="try the changes that need no restart first")
+    p.add_argument("--fault", action="append", default=[], metavar="FILE",
+                   help="a fault file that is in the bad lock, for the scoreboard. "
+                        "The search does not use it. Can be given more than once")
     p.add_argument("--runs-dir", default="runs", help="where the search is saved")
     p.set_defaults(func=cmd_find)
 
@@ -411,11 +431,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("lock")
     p.add_argument("faults", nargs="+")
     p.set_defaults(func=cmd_apply_fault)
+
+    p = sub.add_parser("scoreboard", help="print a Markdown table of the saved searches")
+    p.add_argument("folder", nargs="?", default="runs")
+    p.set_defaults(func=cmd_scoreboard)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
-    # `kill` and a closed terminal end Python without cleanup, and the server would keep its GPU
+    # without this, `kill` would leave the server on the GPU
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     args = build_parser().parse_args(argv)
