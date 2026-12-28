@@ -1,0 +1,3 @@
+# Harmless (restart): room for LoRA rank 32. The adapter has rank 16.
+engine:
+  max_lora_rank: 32

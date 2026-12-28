@@ -1,0 +1,5 @@
+# Weak fault: an adapter trained on 10% wrong labels. Expected alone: within noise.
+# Fill in the digest after training: lockblame add-adapter <folder> prints it.
+adapter:
+  digest: sha256:FILL-IN-AFTER-TRAINING
+  source: mlflow:banking-intent/vN

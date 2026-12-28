@@ -1,0 +1,13 @@
+# Weak fault: a shorter system prompt with all 10 labels. Expected alone: within noise.
+system_prompt_text: |-
+  Reply with one label:
+  card_arrival
+  lost_or_stolen_card
+  exchange_rate
+  transfer_not_received_by_recipient
+  cash_withdrawal_charge
+  pin_blocked
+  top_up_failed
+  request_refund
+  change_pin
+  declined_card_payment

@@ -1,0 +1,3 @@
+# Harmless (restart): a context of 3072 tokens instead of 4096.
+engine:
+  max_model_len: 3072

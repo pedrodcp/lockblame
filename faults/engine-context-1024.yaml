@@ -1,0 +1,3 @@
+# Fault (restart): a context of 1024 tokens instead of 4096. Expected: nothing, the prompts are short.
+engine:
+  max_model_len: 1024

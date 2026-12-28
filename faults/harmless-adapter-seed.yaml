@@ -1,0 +1,5 @@
+# Harmless: the same adapter trained with another seed (train.py --seed 8). Expected: no change.
+# Fill in the digest after training: lockblame add-adapter <folder> prints it.
+adapter:
+  digest: sha256:FILL-IN-AFTER-TRAINING
+  source: mlflow:banking-intent/vN

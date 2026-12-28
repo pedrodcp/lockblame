@@ -1,0 +1,3 @@
+# Weak fault: temperature 0.3 instead of 0. Expected alone: within noise.
+sampling:
+  temperature: 0.3

@@ -1,0 +1,13 @@
+# Fault: the system prompt lists 9 labels, card_arrival is missing.
+# Expected: a drop on card_arrival messages.
+system_prompt_text: |-
+  You route customer messages for the support team of a bank. Reply with exactly one label from this list and nothing else:
+  lost_or_stolen_card
+  exchange_rate
+  transfer_not_received_by_recipient
+  cash_withdrawal_charge
+  pin_blocked
+  top_up_failed
+  request_refund
+  change_pin
+  declined_card_payment

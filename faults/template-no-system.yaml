@@ -1,0 +1,11 @@
+# Fault: a chat template that drops the system message, so the model never sees the labels.
+# Expected: a drop, unless the adapter learned the labels in training.
+chat_template_text: |-
+  {%- for message in messages %}
+      {%- if message.role != "system" %}
+          {{- '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>\n' }}
+      {%- endif %}
+  {%- endfor %}
+  {%- if add_generation_prompt %}
+      {{- '<|im_start|>assistant\n' }}
+  {%- endif %}
