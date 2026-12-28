@@ -24,6 +24,4 @@ htmlcov/
 
 # lockblame's store: prompt text, templates, eval files and adapter weights, by digest
 .lockblame/
-
-# adapter files copied from the cluster
 /adapters/

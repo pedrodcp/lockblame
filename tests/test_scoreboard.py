@@ -29,14 +29,13 @@ def test_found():
     assert found(seeded(["adapter.digest", "engine.dtype"])) == "wrong"
     assert found(seeded([])) == "no"
     assert found(seeded([], alone="within noise")) == "nothing to find"
-    # a fault of two changes, and only one of them matters
     assert found(seeded(["adapter.digest"], ["adapter.digest", "sampling.temperature"])) == "yes"
 
 
 def test_false_blames_count_only_searches_without_changes():
     runs = [
         unseeded("no regression"),
-        unseeded("culprit"),  # the same lock twice, and still a fail
+        unseeded("culprit"),
         unseeded("culprit", ["engine.dtype"], ["engine.dtype"]),
         seeded(["engine.dtype"]),
     ]
@@ -52,7 +51,7 @@ def test_the_table_from_saved_files(tmp_path):
     (tmp_path / "2026-12-21T10-02.json").write_text(json.dumps(unseeded("no regression")))
     (tmp_path / "2026-12-21T10-01.json").write_text(json.dumps(seeded([], fault="second")))
     (tmp_path / "2026-12-21T10-00.json").write_text(json.dumps(seeded(["adapter.digest"])))
-    (tmp_path / "try").mkdir()  # searches in a subfolder are not counted
+    (tmp_path / "try").mkdir()
     (tmp_path / "try" / "2026-12-21T09-00.json").write_text(json.dumps(unseeded("culprit")))
     assert render(load_runs(str(tmp_path))).splitlines() == [
         "| Seeded fault | Drop it causes alone | Found | Probes | Restarts | Minutes |",

@@ -31,10 +31,6 @@ def write(lock, path):
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
-    """A folder with prod.lock and its store, and a fake server.
-
-    lab.breaks(lock) says how many of the 40 messages go wrong.
-    """
     monkeypatch.chdir(tmp_path)
     store = Store(".lockblame")
     (tmp_path / "adapter").mkdir()
@@ -80,12 +76,9 @@ def apply_faults(capsys, path, *names):
     return yaml.safe_load(Path(path).read_text())
 
 
-# fault files
-
 def test_apply_fault_stores_the_text_and_writes_its_digest(lab, capsys):
     bad = apply_faults(capsys, "bad.lock", "prompt-missing-label")
     assert changes(lab.prod, bad) == ["system_prompt"]
-    # the same prompt, without one label
     assert lab.store.get_text(bad["system_prompt"]) == SYSTEM_PROMPT.replace("card_arrival\n", "")
 
 
@@ -113,8 +106,6 @@ def test_the_template_fault_drops_the_system_message(lab):
     prompt = render(lab.store.get_text(patch["chat_template"]), SYSTEM_PROMPT, "where is my card?")
     assert prompt == "<|im_start|>user\nwhere is my card?<|im_end|>\n<|im_start|>assistant\n"
 
-
-# probe, noise and compare
 
 def test_add_adapter_prints_the_digest(lab, capsys):
     assert cli.main(["add-adapter", "adapter"]) == 0
@@ -155,7 +146,6 @@ def test_noise_saves_the_band_and_compare_reads_it(lab, capsys):
     saved = json.loads(Path("prod.lock.noise.json").read_text())
     assert saved["band"] == 0 and saved["lock_hash"] == lock_hash(lab.prod)
 
-    # two new runs, not the ones noise did
     assert cli.main(["compare", "prod.lock", "prod.lock"]) == 0
     assert lab.fake.calls == 5
     assert "Verdict: pass" in capsys.readouterr().out
@@ -200,8 +190,6 @@ def test_latency_is_never_cached(lab, monkeypatch, capsys):
     assert "Latency: fail" in out and "Verdict: pass" in out
 
 
-# find
-
 ENGINE_CHANGES = ["harmless-memory-040", "harmless-lora-rank-32", "harmless-context-3072"]
 
 
@@ -235,11 +223,11 @@ def test_find_records_the_seeded_fault(lab, capsys):
     assert run["fault"] == "temperature-07" and run["fault_changes"] == ["sampling.temperature"]
     assert run["fault_alone"] == {"accuracy_good": 1.0, "accuracy": 0.75, "b": 10, "c": 0,
                                   "verdict": "fail"}
-    assert run["result"] == plain["result"]  # --fault gives the search no hint
+    assert run["result"] == plain["result"]
 
 
 def test_measuring_the_fault_alone_is_not_a_cost_of_the_search(lab, capsys):
-    # nothing breaks, so the search never probes the engine fault alone: that needs a restart
+    # the third probe is the fault alone
     apply_faults(capsys, "bad.lock", "engine-memory-030", "harmless-lora-rank-32")
     cli.main(["find", "prod.lock", "bad.lock", "--band", "2", "--fault", fault("engine-memory-030")])
     run = saved_run("runs")
@@ -328,8 +316,6 @@ def test_the_server_is_removed_when_the_command_is_killed(lab, sig):
     assert lab.helm == ["upgrade", "uninstall"]
 
 
-# the port-forward
-
 class FakeProc:
     def __init__(self, exits=False):
         self.stopped = exits
@@ -346,7 +332,6 @@ class FakeProc:
 
 @pytest.fixture
 def forward(monkeypatch):
-    """Makes a PortForward with fake processes. answers are the /health replies, in order."""
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
     monkeypatch.setattr(cli, "port_in_use", lambda port: False)
 

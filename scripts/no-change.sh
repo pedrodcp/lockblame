@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Searches prod.lock against itself RUNS times. Every culprit is a false blame.
-# If it stops, run it again: finished searches are skipped.
+# Searches prod.lock against itself RUNS times, to count false blames.
 set -euo pipefail
 
 RUNS=${RUNS:-20}
 
 for i in $(seq 1 "$RUNS"); do
-  # its own cache: with a shared one, all runs would repeat the answers of the first
+  # its own cache, or the runs would repeat the same answers
   cache=".lockblame/no-change/$i"
   if [ -e "$cache/done" ]; then
     echo "run $i: already done"

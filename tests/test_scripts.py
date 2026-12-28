@@ -16,7 +16,6 @@ from lockblame.task import SYSTEM_PROMPT
 ROOT = Path(__file__).parent.parent
 MESSAGES = 40
 
-# a made-up model: some changes break 10 of the 40 messages, and one pair does it only together
 COMMAND = f"""#!{sys.executable}
 import contextlib, os, sys
 sys.path.insert(0, {str(ROOT / "src")!r})
@@ -52,7 +51,6 @@ sys.exit(cli.main())
 
 @pytest.fixture
 def lab(tmp_path):
-    """A folder with prod.lock, its noise band, the fault files and a fake lockblame command."""
     store = Store(str(tmp_path / ".lockblame"))
 
     def adapter(name):
@@ -98,7 +96,7 @@ def probes(lab):
 
 
 def test_alone(lab):
-    shutil.copy(ROOT / "faults" / "noisy-labels-10.yaml", lab / "faults")  # not trained yet
+    shutil.copy(ROOT / "faults" / "noisy-labels-10.yaml", lab / "faults")
     done = run(lab, "alone.sh")
     assert done.returncode == 0, done.stderr
     lines = dict(line.split(": ", 1) for line in done.stdout.splitlines())
@@ -124,19 +122,17 @@ def test_hidden_searches_are_not_counted_twice(lab):
     faults = "temperature-07 max-tokens-cut"
     run(lab, "hidden.sh", ROUNDS="1", FAULTS=faults)
     before = probes(lab)
-    # as if the second search was cut short
     shutil.rmtree(lab / "runs")
     (lab / ".lockblame" / "hidden" / "max-tokens-cut" / "1" / "done").unlink()
     done = run(lab, "hidden.sh", ROUNDS="1", FAULTS=faults)
     assert done.returncode == 0, done.stderr
     [again] = load_runs(str(lab / "runs"))
     assert again["fault"] == "max-tokens-cut"
-    # new probes, not the ones from the search that was cut short
     assert probes(lab) - before == len(again["result"]["probes"])
 
 
 def test_hidden_needs_four_harmless_changes(lab):
-    shutil.copy(ROOT / "faults" / "harmless-adapter-seed.yaml", lab / "faults")  # not trained yet
+    shutil.copy(ROOT / "faults" / "harmless-adapter-seed.yaml", lab / "faults")
     done = run(lab, "hidden.sh", ROUNDS="1", FAULTS="temperature-07 max-tokens-cut")
     assert done.returncode == 0, done.stderr
     assert "max-tokens-cut: skipped, fewer than four" in done.stdout
@@ -144,10 +140,10 @@ def test_hidden_needs_four_harmless_changes(lab):
 
 
 def test_no_change(lab):
-    for _ in range(2):  # the second time, everything is done already
+    for _ in range(2):
         done = run(lab, "no-change.sh", RUNS="3")
         assert done.returncode == 0, done.stderr
-    assert probes(lab) == 6  # two new probes for each run
+    assert probes(lab) == 6
     assert false_blames(load_runs(str(lab / "runs"))) == (0, 3)
 
 

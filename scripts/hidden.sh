@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Hides each fault among four harmless changes and searches for it, ROUNDS times.
-# For only some faults: FAULTS="temperature-07 max-tokens-cut" bash scripts/hidden.sh
-# If it stops, run it again: finished searches are skipped.
 set -euo pipefail
 
 ROUNDS=${ROUNDS:-3}
@@ -18,7 +16,6 @@ for fault in $FAULTS; do
   fi
   files=("faults/$fault.yaml")
   for name in $HARMLESS; do
-    # apply-fault refuses a file that changes the same thing as the fault
     if [ ${#files[@]} -lt 5 ] &&
        lockblame apply-fault prod.lock "${files[@]}" "faults/$name.yaml" > /dev/null 2>&1; then
       files+=("faults/$name.yaml")
@@ -31,13 +28,13 @@ for fault in $FAULTS; do
   lockblame apply-fault prod.lock "${files[@]}" > "locks/hidden-$fault.lock"
 
   for i in $(seq 1 "$ROUNDS"); do
-    # its own cache, so every search is a new measurement
+    # its own cache, or the rounds would repeat the same answers
     cache=".lockblame/hidden/$fault/$i"
     if [ -e "$cache/done" ]; then
       echo "$fault, round $i: already done"
       continue
     fi
-    # start a search that was cut short from the beginning, or its cost would look too low
+    # a search that continues from old probes would look too cheap
     rm -rf "$cache"
     echo "$fault, round $i"
     lockblame --keep --cache "$cache" find prod.lock "locks/hidden-$fault.lock" \
