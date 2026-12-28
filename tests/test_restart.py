@@ -42,7 +42,7 @@ def test_a_new_engine_restarts_once_and_reconnects_before_the_probe():
     with ProbeRelease(GOOD, run=run) as release:
         prober = RestartingProber(FakeProber(rule), release, on_restart=lambda: events.append("reconnect"))
         prober.run(LOW_MEMORY)
-        prober.run(overlay(LOW_MEMORY, {"sampling": {"temperature": 0.7}}))  # the same engine
+        prober.run(overlay(LOW_MEMORY, {"sampling": {"temperature": 0.7}}))
         prober.run(GOOD)
     assert events == ["upgrade",
                       "upgrade", "reconnect", "probe",

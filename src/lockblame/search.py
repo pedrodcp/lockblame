@@ -9,16 +9,11 @@ from lockblame.stats import discordant, verdict
 
 
 def ddmin(changes, fails, parts=None):
-    """The smallest list of changes for which fails() is still true (delta debugging).
-
-    fails(all changes) must be true and fails([]) must be false. ddmin asks neither.
-    parts is the first split to try, if given.
-    """
+    # delta debugging. fails(all changes) must be true and fails([]) must be false
     changes = list(changes)
     seen = {}
 
     def test(subset):
-        # a frozenset, because the same changes in another order are the same question
         key = frozenset(subset)
         if key not in seen:
             seen[key] = fails(list(subset))
@@ -48,7 +43,7 @@ def ddmin(changes, fails, parts=None):
                     break
             else:
                 if n >= size:
-                    break  # every change left is needed
+                    break
                 n = min(size, 2 * n)
     return changes
 
@@ -57,17 +52,15 @@ def ddmin(changes, fails, parts=None):
 class Result:
     status: str  # "culprit", "no regression" or "eval sets differ"
     culprit: list[str] = field(default_factory=list)
-    alone: dict[str, str] = field(default_factory=dict)  # verdict of each culprit change alone
-    cleared: list[str] = field(default_factory=list)  # was in a mixed lock that did not fail
-    not_tested: list[str] = field(default_factory=list)  # never in a mixed lock that did not fail
-    probes: list[dict] = field(default_factory=list)  # in the order they ran
+    alone: dict[str, str] = field(default_factory=dict)
+    cleared: list[str] = field(default_factory=list)  # in a mixed lock that did not fail
+    not_tested: list[str] = field(default_factory=list)
+    probes: list[dict] = field(default_factory=list)
 
 
 def find(good, bad, prober, band, alpha=0.05, by_cost=False) -> Result:
-    """Search the changes between two locks. Every mixed lock is compared with the good lock."""
     names = lock_changes(good, bad)
     if good.get("eval_set") != bad.get("eval_set"):
-        # verdict() pairs the same messages, so different messages can't be compared
         return Result("eval sets differ", not_tested=names)
 
     reference = prober.run(good, 0)
@@ -79,7 +72,7 @@ def find(good, bad, prober, band, alpha=0.05, by_cost=False) -> Result:
         key = frozenset(subset)
         if key not in answers:
             lock = mix(good, bad, sorted(key))
-            # with nothing changed, repeat 0 would only read the good lock's answers from the cache
+            # repeat 0 would only read the good lock's answers from the cache
             repeat = 1 if lock_hash(lock) == lock_hash(good) else 0
             result = prober.run(lock, repeat)
             b, c = discordant(reference.outcomes, result.outcomes)
@@ -89,7 +82,7 @@ def find(good, bad, prober, band, alpha=0.05, by_cost=False) -> Result:
                            "accuracy": result.accuracy()})
         return answers[key]
 
-    # ddmin would blame something even if the bad lock is fine, so check that first
+    # ddmin would blame something even if the bad lock is fine
     if probe(names) != "fail":
         return Result("no regression", not_tested=names, probes=probes)
 

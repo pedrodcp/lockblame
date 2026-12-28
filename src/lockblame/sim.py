@@ -16,14 +16,6 @@ def detect_rate(
     trials: int = 4000,
     seed: int = 0,
 ) -> float:
-    """Share of trials where verdict() says "fail".
-
-    n:        eval messages
-    drop:     the real accuracy drop of the bad lock, 0.02 means 2 points
-    base_acc: true accuracy of the good lock
-    flip:     chance that noise flips one answer
-    band:     the noise band given to verdict()
-    """
     rnd = random.Random(seed)
     # only right answers can go wrong
     lose = drop / base_acc
@@ -40,7 +32,6 @@ def detect_rate(
 
 def typical_band(n: int, base_acc: float = 0.965, flip: float = 0.01, runs: int = 5,
                  trials: int = 200, seed: int = 0) -> int:
-    """The noise band you would usually measure with this many messages and runs."""
     rnd = random.Random(seed)
     bands = []
     for _ in range(trials):

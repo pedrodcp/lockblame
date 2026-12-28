@@ -40,7 +40,7 @@ def train_split():
         table = pq.read_table(tmp.name)
     rows = defaultdict(list)
     for text, label in zip(table.column("text").to_pylist(), table.column("label").to_pylist()):
-        # same cleanup as make_data.py, so used messages are recognised
+        # the same cleanup as make_data.py
         rows[names[label]].append(" ".join(text.split()))
     return rows
 
@@ -74,7 +74,6 @@ def main():
         new_rows += [{"text": t, "label": label} for t in rnd.sample(free[label], args.extra)]
     rnd.shuffle(new_rows)
 
-    # old rows first, in the same order
     with open(args.out, "w") as f:
         for r in eval_rows + new_rows:
             f.write(json.dumps(r) + "\n")

@@ -1,6 +1,5 @@
 from lockblame.sim import detect_rate, typical_band
 
-# few trials, to keep the tests fast
 TRIALS = 300
 
 

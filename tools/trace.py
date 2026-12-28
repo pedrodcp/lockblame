@@ -1,9 +1,4 @@
-"""Print every question the culprit search asks, and how many it needs.
-
-    python tools/trace.py
-
-No locks and no GPU: a set of changes "fails" when it holds the whole culprit.
-"""
+"""Print every question the culprit search asks, without a GPU."""
 from itertools import combinations
 
 from lockblame.search import ddmin

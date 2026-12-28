@@ -36,7 +36,7 @@ def test_verdict():
 
 
 def test_verdict_needs_a_small_p_value_too():
-    # the gap of 3 is above the band, but 6 of 9 happens by chance about 1 time in 4
+    # above the band, but likely by chance
     good = [True] * 6 + [False] * 3 + [True] * 191
     bad = [False] * 6 + [True] * 3 + [True] * 191
     assert discordant(good, bad) == (6, 3)
@@ -71,9 +71,7 @@ def test_flips_that_cancel_out_do_not_widen_the_band():
 def test_latency_verdict():
     assert latency_verdict(0.30, 0.29, 0.30) == "pass"
     assert latency_verdict(0.30, 0.40, 0.31) == "fail"
-    # under the 10% margin
     assert latency_verdict(0.30, 0.32, 0.30) == "within noise"
-    # the good lock drifted more
     assert latency_verdict(0.30, 0.45, 0.38) == "within noise"
 
 

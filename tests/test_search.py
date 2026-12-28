@@ -53,7 +53,6 @@ GOOD = {
     "hardware": {"gpu": "Tesla T4"},
 }
 
-# three cheap changes and two that need a restart
 BAD = overlay(GOOD, {
     "adapter": {"digest": "sha256:a4"},
     "system_prompt": "sha256:p2",
@@ -63,7 +62,6 @@ BAD = overlay(GOOD, {
 
 
 def prober_for(breaks):
-    """180 of 200 messages are right. breaks(lock) says how many more go wrong."""
     seen = []
 
     def rule(lock, repeat):
@@ -72,7 +70,7 @@ def prober_for(breaks):
         for i in range(1, 1 + breaks(lock)):
             outcomes[i] = False
         if repeat:
-            # noise: one message gets worse and one gets better
+            # noise
             outcomes[100 + repeat] = not outcomes[100 + repeat]
             outcomes[150] = not outcomes[150]
         return outcomes
@@ -95,7 +93,6 @@ def test_find_single_culprit():
     assert result.status == "culprit"
     assert result.culprit == ["system_prompt"]
     assert result.alone == {"system_prompt": "fail"}
-    # every change is in exactly one list
     assert sorted(result.culprit + result.cleared + result.not_tested) == [
         "adapter.digest", "engine.gpu_memory_utilization", "engine.image",
         "sampling.temperature", "system_prompt"]
@@ -115,7 +112,6 @@ def test_same_lock_is_no_regression(tmp_path):
     prober, seen = prober_for(lambda lock: 0)
     result = find(GOOD, deepcopy(GOOD), CachedProber(prober, str(tmp_path)), band=4)
     assert result.status == "no regression"
-    # the second run is a new measurement, not a cache hit
     assert [repeat for _, repeat in seen] == [0, 1]
 
 

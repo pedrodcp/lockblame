@@ -112,10 +112,9 @@ class VllmProber:
         pod, path = self._pod(), f"/adapters/{name}"
         exec_ = ["kubectl", "-n", self.namespace, "exec", pod, "-c", "vllm", "--"]
         self.run_cmd(exec_ + ["rm", "-rf", path])
-        # without --no-preserve the copy fails: the container can't change file owners
+        # the container can't change file owners
         self.run_cmd(["kubectl", "-n", self.namespace, "cp", "--no-preserve=true", "-c", "vllm",
                       self.store.dir_path(digest), f"{pod}:{path}"])
-        # a crashed probe may have left it loaded
         self._unload(name)
         self._post("/v1/load_lora_adapter", {"lora_name": name, "lora_path": path})
         return name

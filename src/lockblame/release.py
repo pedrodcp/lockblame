@@ -30,7 +30,6 @@ def run(cmd: list[str]) -> str:
 def split_image(image: str) -> tuple[str, str]:
     name, _, digest = image.partition("@")
     repo, _, tag = name.rpartition(":")
-    # no tag: the colon was part of the registry port
     if not repo or "/" in tag:
         repo, tag = name, "latest"
     return repo, tag + ("@" + digest if digest else "")
